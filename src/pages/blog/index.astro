@@ -10,6 +10,7 @@ const posts = (await getCollection("blog", ({ data }) => !data.draft)).sort(
 ---
 
 <Base
+  card="blog"
   title="Blog"
   description={`Writing on software engineering and AI by ${SITE.name}.`}
 >

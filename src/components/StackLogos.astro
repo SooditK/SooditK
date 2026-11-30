@@ -1,0 +1,64 @@
+---
+const groups = [
+  { title: "The application", tools: [
+    ["bun", "Bun", "Runtime, WebSockets, bun:test"],
+    ["hono", "Hono"], ["orpc", "oRPC"], ["trpc", "tRPC"], ["zod", "Zod"],
+    ["tanstack", "TanStack", "Router, Query, Table, Virtual, Charts, AI"],
+    ["react", "React", "React Compiler"], ["jotai", "Jotai"], ["nuqs", "nuqs"],
+  ] },
+  { title: "The interface", tools: [
+    ["shadcnui", "shadcn/ui"], ["tailwindcss", "Tailwind CSS"], ["baseui", "Base UI"],
+    ["radixui", "Radix UI"], ["recharts", "Recharts"], ["fuse", "Fuse.js"],
+    ["c15t", "c15t"], ["streamdown", "Streamdown"], ["fumadocs", "Fumadocs"],
+  ] },
+  { title: "Data and hosting", tools: [
+    ["drizzle", "Drizzle ORM"], ["postgresql", "PostgreSQL"], ["kysely", "Kysely"],
+    ["redis", "Redis", "ioredis client"], ["cloudflare", "Cloudflare", "Workers, Hyperdrive, R2"],
+    ["tigris", "Tigris Data"], ["docker", "Docker"], ["aws", "AWS", "ECS on Fargate"], ["coolify", "Coolify"],
+  ] },
+  { title: "Accounts, payments and delivery", tools: [
+    ["betterauth", "Better Auth"], ["openauth", "OpenAuth"], ["stripe", "Stripe"],
+    ["inngest", "Inngest"], ["reactemail", "React Email"], ["resend", "Resend"],
+    ["eusend", "eusend.dev"], ["inbound", "inbound.new"], ["nodemailer", "Nodemailer"],
+  ] },
+  { title: "The toolbox", tools: [
+    ["turborepo", "Turborepo"], ["oxc", "Oxc", "Oxlint and Oxfmt"], ["evlog", "evlog"],
+    ["vitest", "Vitest"], ["husky", "Husky"], ["lefthook", "Lefthook"],
+  ] },
+];
+
+// These transparent marks use dark ink. Only they need a light variant.
+const monochrome = new Set([
+  "baseui", "betterauth", "eusend", "inngest", "kysely", "nuqs",
+  "openauth", "radixui", "reactemail", "resend", "shadcnui", "streamdown",
+]);
+---
+
+<aside aria-label="The stack at a glance" class="not-prose mb-9 rounded-xl border border-line bg-surface p-4 sm:p-6">
+  {groups.map(({ title, tools }) => (
+    <section class="border-t border-line py-4 first:border-0 first:pt-0 last:pb-0">
+      <h2 class="mb-3 text-xs font-semibold tracking-wide text-muted">{title}</h2>
+      <ul class="grid grid-cols-2 gap-x-3 gap-y-3 sm:grid-cols-3">
+        {tools.map(([slug, name, detail]) => (
+          <li class="flex min-w-0 items-center gap-2.5">
+            <img src={`/stack/${slug}.png`} width="28" height="28" alt=""
+              class:list={["size-7 shrink-0 object-contain", monochrome.has(slug) && "dark:invert"]} />
+            <span class="min-w-0 text-sm font-medium leading-tight">{name}
+              {detail && <small class="mt-1 block text-xs font-normal text-muted">{detail}</small>}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  ))}
+</aside>
+
+<style>
+  /* Swap just the dark lettering; keep the original brand accents. */
+  :global([data-theme="dark"]) img[src="/stack/aws.png"] {
+    content: url("/stack/aws-dark.png");
+  }
+  :global([data-theme="dark"]) img[src="/stack/turborepo.png"] {
+    content: url("/stack/turborepo-dark.png");
+  }
+</style>

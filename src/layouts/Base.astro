@@ -7,6 +7,7 @@ import { SITE } from "@/data/site";
 interface Props {
   title?: string;
   description?: string;
+  card?: string;
   /** Article metadata for og:type=article pages */
   article?: {
     publishedAt: Date;
@@ -16,7 +17,8 @@ interface Props {
   jsonLd?: Record<string, unknown>;
 }
 
-const { title, description = SITE.description, article, jsonLd } = Astro.props;
+const { title, description = SITE.description, article, jsonLd, card = "home" } = Astro.props;
+const image = new URL(`/og/${card}.png`, Astro.site);
 
 const pageTitle = title ? `${title} — ${SITE.name}` : `${SITE.name} — Software Engineer`;
 const canonical = new URL(Astro.url.pathname, Astro.site);
@@ -49,6 +51,10 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
     <meta property="og:title" content={pageTitle} />
     <meta property="og:description" content={description} />
     <meta property="og:url" content={canonical} />
+    <meta property="og:image" content={image.href} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content={card === "home" ? SITE.name : pageTitle} />
     <meta property="og:locale" content="en_US" />
     {
       article && (
@@ -71,7 +77,9 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
     }
 
     <!-- Twitter -->
-    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:image" content={image.href} />
+    <meta name="twitter:image:alt" content={card === "home" ? SITE.name : pageTitle} />
     <meta name="twitter:site" content="@SooditK" />
     <meta name="twitter:creator" content="@SooditK" />
     <meta name="twitter:title" content={pageTitle} />

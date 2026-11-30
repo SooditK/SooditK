@@ -1,0 +1,76 @@
+---
+title: "My Lovely Tech Stack"
+description: "From a seat on a floor plan to a ticket in your inbox: the TypeScript tools I'd use to sell out a room for sixty people."
+publishedAt: 2026-11-30
+tags: ["tech-stack", "typescript", "bun", "cloudflare"]
+---
+
+import StackLogos from "../../components/StackLogos.astro";
+
+<StackLogos />
+
+Say we have a room for sixty people and we want to sell tickets to a talk. You get to be the first customer. Pick a seat, pay for it, get a ticket in your inbox. Simple enough.
+
+Now give the person next to you the same link. You both pick B12. Who gets the seat?
+
+That's a much better way to explain my stack than reading package names off a slide. The seat you clicked, the seat the server can sell you, and the seat printed on your ticket sound like the same piece of data. For a few fairly important seconds, they aren't.
+
+## Before we open the doors
+
+I'd put the ticket site, the API, and their shared packages in one repo. I love monorepos for changes like adding a wheelchair-accessible seat type: I can change the schema, the booking form, and the confirmation email in one pull request. **Turborepo** handles the order those packages build in and reuses the results of tasks whose inputs haven't changed.
+
+**Bun** is what I install first. `bun install` gets the dependencies, `bun run dev` starts the project, `bun test` runs the tests. I'll happily use it as the server runtime too. There's a whole other post in how much tooling Bun bundles now, from linting and formatting to SQL and Redis clients. In my own repos I like **Oxlint** and **Oxfmt**: if a review comment is about formatting, I'd rather have the formatter settle it before either of us opens the diff.
+
+For tests I'd use **bun:test**, or **Vitest** in a project already set up around Vite. The first test I'd want here has two buyers trying to reserve B12 at the same time. A passing test means exactly one reservation succeeded. As for Git hooks, I don't particularly like waiting for one to finish so I can save a commit. If your team likes them, **Husky** and **Lefthook** are my picks.
+
+## You click B12
+
+The page lives at `/talks/intro-to-bun`. **TanStack Router** handles the pages and their layouts. I like that when I link to the seat picker, TypeScript can tell me I've forgotten the talk's slug. If you filter the floor plan to the balcony, that belongs in the URL so the person you send it to sees the balcony too. Router has typed search params built in. For a project with lots of URL-backed controls, **nuqs** is my favorite way to read and update those values from React.
+
+The seat picker itself starts with **shadcn/ui** and **Tailwind CSS**. I get a dialog I can edit in my repo. Either **Base UI** or **Radix UI** can handle details like returning keyboard focus to the button when the dialog closes. I'd turn on **React Compiler** here too. I'd rather let it handle routine memoization than guess which callback needs wrapping.
+
+While the dialog is open, B12 is just your selection. If the floor plan and a separate price summary both need to know what you've picked, I'd share a little **Jotai** atom between them. Daishi Kato made shared state feel about as easy as `useState`. Closing the tab can lose that selection. Losing a *paid reservation* would be a rather different bug.
+
+## The bit where somebody actually gets the seat
+
+Click Reserve and the browser calls an **oRPC** procedure on my **Hono** backend. Hono handles the HTTP request; oRPC gives the frontend a typed function to call. If I change the result from `seat` to `seatNumber`, I'd like to find the broken call site in my editor. **tRPC** does this well too. I'll pick oRPC on a fresh project and happily work on either.
+
+**Zod** checks what actually came over the wire. A type in the browser can't stop someone sending `quantity: -3`. Then **Better Auth** tells the handler who's making the request. Writing my own login sounds fun right up until someone needs every session on their stolen laptop revoked. If I wanted a separate auth service, my next pick would be **OpenAuth**, from Dax and the team.
+
+I use **Drizzle ORM** with **Postgres**. For our room, I'd have one row per seat per talk. The reservation tries to update B12 *only if it's still available*, and checks whether it got a row back. Postgres settles the argument between the two buyers. A button disabled in two different browsers can't do that. Drizzle keeps the query close enough to SQL that I can read the condition and see what I've promised. If you prefer composing queries without an ORM, give **Kysely** a go.
+
+Back in the browser, **TanStack Query** handles the server's version of the floor plan. It works beautifully with oRPC and tRPC. If your neighbor got there first, we can refetch availability and let you pick again. That's why I wouldn't copy the whole seat map into Jotai: I'd end up writing code to keep a second map in sync.
+
+## Getting from “reserved” to “check your inbox”
+
+I'd give the winner a short hold and send them to **Stripe Checkout**. My favorite thing about Stripe is test mode. I can try a declined card and see exactly what the buyer sees without spending a cent. I wouldn't pick Dodo Payments or another provider for this app. I already know how to trace a payment through Stripe, and sooner or later somebody *will* email me about one.
+
+The buyer might close the tab after paying. Their ticket should still arrive. I'd confirm payment from Stripe's verified webhook, record the event once, and have **Inngest** run the ticket delivery job. It also handles scheduled work, like sweeping expired holds. If the email service times out, I want to retry delivery without running checkout again. Inngest works with JavaScript, TypeScript, and Python, and I can self-host it with Postgres and Redis if I want to.
+
+The email itself is a **React Email** template. I can preview a ticket with a very long name before I send it. **Resend**, **eusend.dev**, and **inbound.new** are senders I'd look at; the rendered HTML can travel with any of them. If I'm watching the bill and already have an SMTP relay, **Nodemailer** can send through it. I'd use an HTTP email API on Cloudflare Workers rather than count on a Node SMTP setup working there.
+
+When somebody says “I paid but didn't get my ticket,” I want to look up the booking ID once. **evlog** is my pick for structured logging. Give the payment event and the delivery attempt that same booking ID and I can tell whether to investigate checkout or resend an email.
+
+## The view from the door
+
+It's the night of the talk. Somebody walks up, gives you their name, and you spell it wrong. For sixty attendees I'd just load the list and use **Fuse.js** for fuzzy search. **TanStack Table** handles sorting and filtering while I keep control of the markup. Sixty rows don't need anything clever. At a conference with twenty thousand attendees, I'd add **TanStack Virtual** so the browser only draws the rows around the ones you can see.
+
+If the organizer wants a chart of ticket sales, **Recharts** is my boomer pick and **TanStack Charts** is my normie pick. Either way, label the axes. Nobody at the door should have to ask whether “42” means tickets sold or people already inside.
+
+For live check-in counts on a Bun server, I'd use **Bun's native WebSockets**. If several servers need to share updates over Redis, **ioredis** is the client I'd install. Transactions (`MULTI`/`EXEC`), Sentinel for failover, and Redis Cluster are the features I'd miss in Bun's built-in client. None of that needs to be in the path that decides who owns B12.
+
+## Where I'd put all this
+
+My frontend goes on **Cloudflare**. That's also my first choice for the Hono API. A Worker runs in Cloudflare's runtime, so I can use Bun to build the project without assuming Bun's server APIs exist in production. **Hyperdrive** pools connections from Workers to Postgres. I can keep the database provider I like. For speaker photos and downloadable slides, I'd use **Cloudflare R2** or **Tigris Data**. Both speak the S3 API, and download costs matter when everyone grabs the same deck after the talk.
+
+If I want the Bun WebSocket server specifically, I'll build a **Docker** image and run it as an **ECS** service on **AWS Fargate**. That lets me pick the runtime without taking on a machine to patch. I don't recommend **Railway** or **Render** for this setup. If I *do* want to run my own box, I'd recommend **Coolify**.
+
+## After the talk
+
+I'd put the organizer guide in **Fumadocs**. The same pull request that changes how refunds work can update the page explaining them. Mintlify is a reasonable choice; I just prefer writing the docs this way. If we add analytics that need a consent choice, I'd use **c15t** for the cookie banner and wire that choice to when the analytics script loads.
+
+One last feature I'd actually enjoy building: let someone ask a question about the talk transcript and watch the answer come in. **Streamdown** from Vercel handles rendering Markdown while it's still arriving. Think about a code block halfway through an answer: the opening backticks have arrived, but the closing ones don't exist yet.
+
+Rendering is the easy half. If the attendee's Wi-Fi drops, do they get the rest of the answer when they reconnect? I'd reach for **TanStack AI** before writing the streaming plumbing myself. I want types I can follow from the server to the component. For durable, resumable delivery, I'd keep the generation running independently of the tab, persist the chunks, and let the client resume after the last chunk it saw. That's the demo I'd try on my phone before calling this feature done.
+
+If we were building this tomorrow, though, I'd start with two tabs open side by side. Click B12 in both. Watch one buyer get a ticket and the other get a useful answer while there's still time to grab B13. I can spend a happy afternoon picking chart colors once that works.
